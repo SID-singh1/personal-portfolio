@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Github, ArrowUpRight, ChevronDown } from 'lucide-react';
 import { projects, projectDetails, person } from '../../data/profile';
-import { Reveal, SectionHeader, Tag } from '../ui';
+import { Reveal, SectionHeader, Tag, spotlight } from '../ui';
 import { sendTelemetry } from '../../utils/telemetry';
 
 const statusStyle = {
@@ -23,7 +23,8 @@ function ProjectCard({ p }) {
 
   return (
     <article
-      className={`flex flex-col rounded-xl border bg-[#0c0c0f] p-5 sm:p-6 transition-colors ${
+      {...spotlight}
+      className={`spotlight flex flex-col rounded-xl border bg-[#0c0c0f] p-5 sm:p-6 transition-colors ${
         open ? 'border-emerald-400/40' : 'border-white/10 hover:border-emerald-400/30'
       }`}
     >
@@ -111,12 +112,12 @@ function ProjectCard({ p }) {
         )}
         <div className="flex items-center gap-3">
           {p.links.github && (
-            <a href={p.links.github} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-neutral-300 hover:text-white">
+            <a href={p.links.github} target="_blank" rel="noopener noreferrer" onClick={() => sendTelemetry('LINK_OPEN', { link: `${p.id}-code` })} className="inline-flex items-center gap-1.5 text-neutral-300 hover:text-white">
               <Github className="w-4 h-4" /> Code
             </a>
           )}
           {p.links.demo && (
-            <a href={p.links.demo} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-neutral-300 hover:text-white">
+            <a href={p.links.demo} target="_blank" rel="noopener noreferrer" onClick={() => sendTelemetry('LINK_OPEN', { link: `${p.id}-demo` })} className="inline-flex items-center gap-1.5 text-neutral-300 hover:text-white">
               Live <ArrowUpRight className="w-4 h-4" />
             </a>
           )}

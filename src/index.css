@@ -171,3 +171,54 @@
   animation: orbitBorderElectron 14s linear infinite;
 }
 
+
+/* ── Clean view polish ───────────────────────────────────────────── */
+
+/* Cursor-following glow (see `spotlight` in ui.jsx) */
+.spotlight {
+  position: relative;
+  isolation: isolate;
+}
+.spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(380px circle at var(--x, 50%) var(--y, 50%), rgba(34, 211, 238, 0.075), transparent 45%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+  z-index: -1;
+}
+.spotlight:hover::before {
+  opacity: 1;
+}
+
+/* "Ask my AI twin": slow rotating gradient border */
+@property --ask-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+.ask-glow {
+  background:
+    linear-gradient(#09090b, #09090b) padding-box,
+    conic-gradient(from var(--ask-angle), rgba(34, 211, 238, 0.7), rgba(167, 139, 250, 0.5), rgba(52, 211, 153, 0.6), rgba(34, 211, 238, 0.7)) border-box;
+  border: 1px solid transparent;
+  animation: ask-spin 6s linear infinite;
+}
+.ask-glow:hover {
+  background:
+    linear-gradient(#0f1418, #0f1418) padding-box,
+    conic-gradient(from var(--ask-angle), rgba(34, 211, 238, 0.9), rgba(167, 139, 250, 0.7), rgba(52, 211, 153, 0.8), rgba(34, 211, 238, 0.9)) border-box;
+}
+@keyframes ask-spin {
+  to {
+    --ask-angle: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-glow {
+    animation: none;
+  }
+}

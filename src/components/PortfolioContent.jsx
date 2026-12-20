@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { RotateCcw, ArrowLeft, Terminal, ShieldCheck, Cpu, Download, Github, Linkedin, Mail } from 'lucide-react';
 import { person, resumes, experience, projects, skillGroups, achievements, education } from '../data/profile';
+import PythonPrankJumpscare from './PythonPrankJumpscare';
+import { sendTelemetry } from '../utils/telemetry';
+import { findEgg } from '../utils/eggs';
 
 const ACCENTS = [
   'border-cyan-500/40 text-cyan-400',
@@ -16,6 +19,31 @@ const ACCENTS = [
  */
 export default function PortfolioContent({ onReset, onReplaySequence }) {
   const job = experience[0];
+
+  // ── The python (one strike per session; hover the Python runtime card) ──
+  const struck = useRef(sessionStorage.getItem('python_prank_triggered') === 'true');
+  const [prank, setPrank] = useState(null); // { x, y } origin while active
+
+  useEffect(() => {
+    // Preload so the strike has zero latency.
+    ['/pictures/python_scary.webp', '/pictures/python_cute.webp'].forEach((src) => {
+      const img = new Image();
+      img.src = src;
+    });
+  }, []);
+
+  const strike = useCallback((e) => {
+    if (struck.current) return;
+    struck.current = true;
+    const r = e.currentTarget.getBoundingClientRect();
+    setPrank({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+    try {
+      sessionStorage.setItem('python_prank_triggered', 'true');
+    } catch {
+      /* ignore */
+    }
+    sendTelemetry('PYTHON_PRANK', { trigger: e.type });
+  }, []);
 
   return (
     <motion.div
@@ -171,6 +199,30 @@ export default function PortfolioContent({ onReset, onReplaySequence }) {
           </div>
         </section>
 
+        {/* Primary runtime: looks like a normal card. It is not. */}
+        <section className="mb-6">
+          <div
+            onMouseEnter={strike}
+            onClick={strike}
+            className="group relative p-6 bg-[#080d1e]/80 border border-cyan-500/30 hover:border-amber-400/60 rounded-xl transition-all shadow-[0_0_25px_rgba(0,243,255,0.06)] cursor-crosshair"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.25)]">
+                  <Terminal className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-mono font-bold text-base text-white group-hover:text-amber-300 transition-colors">Python · primary runtime</h3>
+                  <p className="text-[11px] font-mono text-slate-400">PyTorch · FastAPI · TFLite · llama.cpp · Redis · ~every project on this page</p>
+                </div>
+              </div>
+              <span className="hidden sm:inline text-[10px] font-mono px-2 py-0.5 rounded border border-amber-400/40 text-amber-300 bg-amber-950/40 uppercase">
+                {struck.current ? 'Tamed' : 'Handle with care'}
+              </span>
+            </div>
+          </div>
+        </section>
+
         {/* Stack matrix */}
         <section className="mb-16">
           <div className="border border-cyan-900/40 rounded-lg p-6 bg-black/40 backdrop-blur-md">
@@ -220,6 +272,16 @@ export default function PortfolioContent({ onReset, onReplaySequence }) {
           </div>
         </section>
       </main>
+
+      {prank && (
+        <PythonPrankJumpscare
+          triggerOrigin={prank}
+          onComplete={() => {
+            setPrank(null);
+            findEgg('python');
+          }}
+        />
+      )}
 
       <footer className="border-t border-neutral-900 bg-black/80 px-6 py-6 text-center text-xs font-mono text-slate-500">
         SYSTEM KERNEL // ALL CIRCUITS FUNCTIONAL // PRESS ESC TO RETURN TO NORMAL

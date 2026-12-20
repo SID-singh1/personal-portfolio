@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { person } from '../data/profile';
-import { sendTelemetry } from './telemetry';
+import { findEgg } from './eggs';
 
 const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
 const AWAY_TITLES = ['👀 still here…', '⚡ model still compiling…', '🥲 come back'];
@@ -28,10 +28,22 @@ export default function useEasterEggs({ onOverclock, onOpenPalette }) {
     const body = 'font: 13px/1.6 "JetBrains Mono", monospace; color: #a3a3a3;';
     console.log(
       `%cHey, fellow engineer 👋%c\n\nYou opened DevTools on a portfolio, so we'd probably get along.\n` +
-        `→ ${person.email}\n→ Press Ctrl/⌘+K for shortcuts.\n→ Some say the Konami code still works here.`,
+        `→ Type %chire()%c and press Enter.\n→ Press Ctrl/⌘+K for shortcuts.\n→ Some say the Konami code still works here.`,
       big,
+      body,
+      'font: 700 13px/1.6 "JetBrains Mono", monospace; color: #34d399;',
       body
     );
+    window.hire = () => {
+      findEgg('console');
+      navigator.clipboard?.writeText(person.email).catch(() => {});
+      console.log(
+        `%c✓ hire() resolved.%c\n\n${person.name} · ${person.role}\n${person.email} (copied to your clipboard)\n${person.links.linkedin}\n\nThanks for digging. Seriously.`,
+        'font: 700 14px/1.6 Inter, sans-serif; color: #34d399;',
+        body
+      );
+      return '🤝';
+    };
   }, []);
 
   // Tab title when away
@@ -70,7 +82,7 @@ export default function useEasterEggs({ onOverclock, onOpenPalette }) {
       seq = [...seq, e.key.length === 1 ? e.key.toLowerCase() : e.key].slice(-KONAMI.length);
       if (seq.join(',') === KONAMI.join(',')) {
         seq = [];
-        sendTelemetry('EGG_FOUND', { egg: 'konami' });
+        findEgg('konami');
         onOverclock?.();
       }
     };

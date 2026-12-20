@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useScroll, useSpring } from 'framer-motion';
 import { Terminal, Zap, Download, Menu, X, Command } from 'lucide-react';
 import HeroSection from './sections/HeroSection';
 import ExperienceSection from './sections/ExperienceSection';
@@ -10,9 +10,11 @@ import ContactSection from './sections/ContactSection';
 import CustomCursor from './CustomCursor';
 import Mascot from './Mascot';
 import CommandPalette from './CommandPalette';
+import AskMe from './AskMe';
 import useEasterEggs from '../utils/useEasterEggs';
 import { person, resumes } from '../data/profile';
-import { sendTelemetry } from '../utils/telemetry';
+import { sendTelemetry, startEngagementTracking } from '../utils/telemetry';
+import { EGGS, findEgg, foundEggs } from '../utils/eggs';
 
 const NAV = [
   { id: 'experience', label: 'Experience' },
@@ -35,7 +37,22 @@ export default function CleanPortfolio({ onOverclock }) {
   const [activeSection, setActiveSection] = useState('hero');
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [mascotActive, setMascotActive] = useState(false);
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
+  const openPalette = useCallback(() => {
+    setPaletteOpen(true);
+    findEgg('palette');
+  }, []);
+  const [eggCount, setEggCount] = useState(() => foundEggs().length);
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 200, damping: 40, restDelta: 0.001 });
+
+  useEffect(() => {
+    const onEgg = (e) => setEggCount(e.detail.count);
+    window.addEventListener('egg-found', onEgg);
+    return () => window.removeEventListener('egg-found', onEgg);
+  }, []);
+
+  // Which sections people actually reach, and for how long (anonymous; see utils/telemetry.js)
+  useEffect(() => startEngagementTracking(NAV.map((n) => n.id)), []);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
 
   useEasterEggs({ onOverclock, onOpenPalette: openPalette });
@@ -157,6 +174,13 @@ export default function CleanPortfolio({ onOverclock }) {
           </button>
         </div>
 
+        {/* Reading progress: a signal travelling along the nav */}
+        <motion.div
+          aria-hidden
+          style={{ scaleX: progress }}
+          className="absolute left-0 right-0 -bottom-px h-px origin-left bg-gradient-to-r from-cyan-400/0 via-cyan-400 to-emerald-300 shadow-[0_0_8px_rgba(34,211,238,0.8)]"
+        />
+
         <AnimatePresence>
           {menuOpen && (
             <motion.div
@@ -205,12 +229,18 @@ export default function CleanPortfolio({ onOverclock }) {
       <footer className="border-t border-white/[0.06] py-8">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-neutral-500 font-mono">
           <span>© 2026 {person.name} · Bengaluru</span>
-          <span>Built with React + Framer Motion · press Ctrl/⌘+K, or the button in the corner if you're curious</span>
+          <span className="text-center sm:text-right">
+            Built with React + Framer Motion ·{' '}
+            <button onClick={openPalette} className="hover:text-neutral-300 cursor-pointer underline-offset-2 hover:underline">
+              {EGGS.length} secrets hidden here{eggCount ? ` (you've found ${eggCount})` : ''}
+            </button>
+          </span>
         </div>
       </footer>
 
       <Mascot onActiveChange={setMascotActive} />
       <CommandPalette open={paletteOpen} onClose={closePalette} onOverclock={onOverclock} />
+      <AskMe />
 
       {/* ═══════════════════════════════════════════════════════════════════
           THE TEMPTATION TRIGGER (WIDGET) — Fixed Bottom-Right

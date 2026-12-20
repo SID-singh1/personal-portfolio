@@ -1,10 +1,15 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, lazy, Suspense } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ThumbsUp, ThumbsDown, Check, X, Sparkles } from 'lucide-react';
 import CleanPortfolio from './components/CleanPortfolio';
 import OverclockSequence from './components/OverclockSequence';
 import ShutdownTransition from './components/ShutdownTransition';
+import EggToast from './components/EggToast';
 import { incrementVisitCount, sendTelemetry } from './utils/telemetry';
+import { findEgg } from './utils/eggs';
+
+// Private analytics dashboard (#stats); loaded only when opened.
+const StatsDashboard = lazy(() => import('./components/StatsDashboard'));
 
 /**
  * App Component — Dual-State Architecture with URL Hash Routing (#ultra)
@@ -25,19 +30,23 @@ export default function App() {
     return typeof window !== 'undefined' && window.location.hash === '#ultra';
   });
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [isStats, setIsStats] = useState(() => typeof window !== 'undefined' && window.location.hash === '#stats');
   const [showFeedbackToast, setShowFeedbackToast] = useState(false);
   const [feedbackVote, setFeedbackVote] = useState(null); // 'up' | 'down' | null
 
   // Initialize visit tracking & URL hash listener
   useEffect(() => {
     const isUltra = window.location.hash === '#ultra';
-    const visitCount = incrementVisitCount();
-    sendTelemetry('VISIT', {
-      mode: isUltra ? 'ultra' : 'clean',
-      visitCount,
-    });
+    if (window.location.hash !== '#stats') {
+      const visitCount = incrementVisitCount();
+      sendTelemetry('VISIT', {
+        mode: isUltra ? 'ultra' : 'clean',
+        visitCount,
+      });
+    }
 
     const handleHashChange = () => {
+      setIsStats(window.location.hash === '#stats');
       const isNowUltra = window.location.hash === '#ultra';
       if (isNowUltra) {
         window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
@@ -62,6 +71,7 @@ export default function App() {
     setIsTransitioning(false);
     setIsOverclocked(true);
     sendTelemetry('ULTRA_ENTER', { trigger: 'Temptation Button' });
+    findEgg('ultra');
     try {
       sessionStorage.setItem('visited_ultra', '1');
     } catch {
@@ -92,18 +102,26 @@ export default function App() {
 
   return (
     <div className="relative w-full overflow-x-clip min-h-screen bg-[#09090b]">
+      {isStats && (
+        <Suspense fallback={<div className="min-h-screen bg-[#09090b]" />}>
+          <StatsDashboard />
+        </Suspense>
+      )}
+
       {/* Dynamic Viewport: CleanPortfolio or OverclockSequence */}
-      {!isOverclocked && (
+      {!isStats && !isOverclocked && (
         <CleanPortfolio onOverclock={handleOverclock} />
       )}
 
-      {isOverclocked && (
+      {!isStats && isOverclocked && (
         <OverclockSequence onReturnToStable={handleReturnToStable} />
       )}
 
       {/* ═══════════════════════════════════════════════════════════════
           CINEMATIC SHUTDOWN TRANSITION (Matrix Skull + Diamond Collapse + 2s Void)
           ═══════════════════════════════════════════════════════════════ */}
+      <EggToast />
+
       {isTransitioning && (
         <ShutdownTransition onComplete={handleTransitionComplete} />
       )}

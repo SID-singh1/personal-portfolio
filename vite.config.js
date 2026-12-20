@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -6,55 +6,54 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-function telemetryPlugin() {
+/**
+ * Runs the Vercel functions in /api inside the dev server, so `npm run dev`
+ * behaves like production (telemetry → telemetry_events.jsonl, /api/stats, /api/chat).
+ */
+function localApi() {
   return {
-    name: 'telemetry-logger',
+    name: 'local-api',
     configureServer(server) {
-      server.middlewares.use('/api/telemetry', (req, res) => {
-        if (req.method === 'POST') {
-          let body = ''
-          req.on('data', chunk => { body += chunk })
-          req.on('end', () => {
-            try {
-              const data = JSON.parse(body || '{}')
-              const now = new Date()
-              const timestamp = now.toISOString().replace('T', ' ').slice(0, 19)
-              const logFile = path.resolve(__dirname, 'telemetry_logs.txt')
-
-              let logLine = ''
-              if (data.type === 'VISIT') {
-                logLine = `[${timestamp}] VISIT #${data.visitCount || 1} | Path: ${data.path || '/'} | Referrer: ${data.referrer || 'Direct'} | Screen: ${data.screen || 'Unknown'} | Mode: ${data.mode || 'clean'}\n`
-              } else if (data.type === 'ULTRA_ENTER') {
-                logLine = `[${timestamp}] ULTRA_MODE_UNLOCKED | Trigger: ${data.trigger || 'button'} | Total Visits: ${data.visitCount || 1}\n`
-              } else if (data.type === 'FEEDBACK') {
-                logLine = `[${timestamp}] FEEDBACK_SUBMITTED | Rating: ${data.rating} | Mode: Ultra -> Normal | Total Visits: ${data.visitCount || 1}\n`
-              } else {
-                logLine = `[${timestamp}] EVENT: ${data.type || 'UNKNOWN'} | ${JSON.stringify(data)}\n`
-              }
-
-              fs.appendFileSync(logFile, logLine, 'utf8')
-              res.setHeader('Content-Type', 'application/json')
-              res.end(JSON.stringify({ ok: true }))
-            } catch (err) {
-              res.statusCode = 500
-              res.end(JSON.stringify({ error: err.message }))
-            }
-          })
-        } else {
-          res.statusCode = 404
-          res.end()
+      server.middlewares.use(async (req, res, next) => {
+        if (!req.url.startsWith('/api/')) return next()
+        const name = req.url.slice(5).split('?')[0].replace(/[^a-z-]/g, '')
+        const file = path.resolve(__dirname, 'api', `${name}.js`)
+        if (!name || !fs.existsSync(file)) return next()
+        try {
+          const mod = await server.ssrLoadModule(file)
+          await mod.default(req, res)
+        } catch (err) {
+          console.error(`[api/${name}]`, err)
+          res.statusCode = 500
+          res.end(JSON.stringify({ error: err.message }))
         }
       })
-    }
+    },
   }
 }
 
-// https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [react(), telemetryPlugin()],
-  server: {
-    port: 5173,
-    host: true
+/** Absolute URLs for social previews (LinkedIn/WhatsApp need them). */
+function siteUrl() {
+  return {
+    name: 'site-url',
+    transformIndexHtml(html) {
+      const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL
+      const url = (process.env.VITE_SITE_URL || (prod ? `https://${prod}` : '')).replace(/\/$/, '')
+      return html.replaceAll('%SITE_URL%', url)
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  // Make server-only keys from .env.local (GEMINI_API_KEY, STATS_KEY…) visible to /api in dev.
+  for (const [k, v] of Object.entries(loadEnv(mode, __dirname, ''))) {
+    if (process.env[k] === undefined) process.env[k] = v
+  }
+  return {
+    plugins: [react(), localApi(), siteUrl()],
+    server: {
+      port: 5173,
+      host: true,
+    },
   }
 })
-

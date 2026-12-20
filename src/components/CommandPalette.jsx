@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, CornerDownLeft, Download, Mail, Github, Linkedin, Code2, Zap, Hash } from 'lucide-react';
+import { Search, CornerDownLeft, Download, Mail, Github, Linkedin, Code2, Zap, Hash, MessageCircle } from 'lucide-react';
+import { openChat } from './AskMe';
+import { EGGS, foundEggs } from '../utils/eggs';
 import { person, resumes } from '../data/profile';
 import { sendTelemetry } from '../utils/telemetry';
 
@@ -15,6 +17,14 @@ export default function CommandPalette({ open, onClose, onOverclock }) {
 
   const commands = useMemo(
     () => [
+      {
+        id: 'chat',
+        label: 'Ask me anything',
+        hint: 'AI twin',
+        group: 'Ask',
+        Icon: MessageCircle,
+        run: () => openChat(),
+      },
       ...['experience', 'projects', 'skills', 'education', 'contact'].map((id) => ({
         id: `go-${id}`,
         label: `Go to ${id[0].toUpperCase()}${id.slice(1)}`,
@@ -39,6 +49,7 @@ export default function CommandPalette({ open, onClose, onOverclock }) {
         keepOpen: true,
         run: () => {
           navigator.clipboard?.writeText(person.email);
+          sendTelemetry('COPY_EMAIL', { from: 'palette' });
           setToast('Email copied');
         },
       },
@@ -141,7 +152,7 @@ export default function CommandPalette({ open, onClose, onOverclock }) {
                           i === active ? 'bg-white/[0.07] text-white' : 'text-neutral-300'
                         }`}
                       >
-                        <c.Icon className={`w-4 h-4 ${c.id === 'overclock' ? 'text-amber-300' : 'text-neutral-400'}`} />
+                        <c.Icon className={`w-4 h-4 ${c.id === 'overclock' ? 'text-amber-300' : c.id === 'chat' ? 'text-cyan-300' : 'text-neutral-400'}`} />
                         <span className="flex-1">{c.label}</span>
                         {c.hint && <span className="text-xs text-neutral-500 truncate max-w-[45%]">{c.hint}</span>}
                         {i === active && <CornerDownLeft className="w-3.5 h-3.5 text-neutral-500" />}
@@ -154,6 +165,11 @@ export default function CommandPalette({ open, onClose, onOverclock }) {
 
             <div className="px-4 py-2 border-t border-white/10 flex items-center justify-between text-[11px] text-neutral-500 font-mono">
               <span>↑↓ navigate · ↵ run</span>
+              {!toast && (
+                <span title="Secrets found on this site">
+                  🥚 {foundEggs().length}/{EGGS.length} secrets
+                </span>
+              )}
               <AnimatePresence>
                 {toast && (
                   <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-emerald-400">

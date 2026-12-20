@@ -23,8 +23,11 @@ dist-ssr
 *.sln
 *.sw?
 
-# Local telemetry log (dev server)
+# Local telemetry (dev server)
 telemetry_logs.txt
+telemetry_events.jsonl
+.env
+.vercel
 
 # Private sources (master profile has salary & notes; published PDFs live in public/resume)
 /resume/

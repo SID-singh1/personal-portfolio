@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Download, Mail, Check, Github, Linkedin, Code2, MapPin, ArrowUpRight } from 'lucide-react';
+import { Download, Mail, Check, Github, Linkedin, Code2, MapPin, ArrowUpRight, Sparkles } from 'lucide-react';
+import { openChat } from '../AskMe';
+import { ScrambleText, spotlight } from '../ui';
 import { person, resumes, proofStats } from '../../data/profile';
 import { sendTelemetry } from '../../utils/telemetry';
 import DistillationNet from '../DistillationNet';
@@ -11,6 +13,7 @@ export default function HeroSection() {
 
   const copyEmail = () => {
     navigator.clipboard?.writeText(person.email);
+    sendTelemetry('COPY_EMAIL', { from: 'hero' });
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -43,7 +46,7 @@ export default function HeroSection() {
       </motion.div>
 
       <motion.h1 {...fade(1)} className="mt-6 text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight text-white leading-[1.05]">
-        {person.name}
+        <ScrambleText text={person.name} />
       </motion.h1>
 
       <motion.p {...fade(2)} className="mt-3 text-xl sm:text-2xl md:text-3xl font-semibold tracking-tight text-cyan-300">
@@ -96,18 +99,29 @@ export default function HeroSection() {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => sendTelemetry('LINK_OPEN', { link: label.toLowerCase(), from: 'hero' })}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-neutral-400 hover:text-white hover:bg-white/[0.05] transition-colors"
           >
             <Icon className="w-4 h-4" /> {label}
             <ArrowUpRight className="w-3 h-3 opacity-50" />
           </a>
         ))}
+        <button
+          onClick={() => {
+            sendTelemetry('COMMAND', { command: 'chat-hero' });
+            openChat();
+          }}
+          className="group relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-cyan-200 cursor-pointer ask-glow"
+        >
+          <Sparkles className="w-4 h-4 text-cyan-300 group-hover:rotate-12 transition-transform" />
+          Ask my AI twin
+        </button>
       </motion.div>
 
       {/* Proof strip: the four things to remember after a 10-second skim */}
       <motion.dl {...fade(6)} className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-px rounded-xl overflow-hidden border border-white/10 bg-white/10">
         {proofStats.map((s) => (
-          <div key={s.label} className="bg-[#0c0c0f] p-4 sm:p-5">
+          <div key={s.label} {...spotlight} className="spotlight bg-[#0c0c0f] p-4 sm:p-5">
             <dt className="sr-only">{s.label}</dt>
             <dd className="text-lg sm:text-2xl font-semibold text-white tracking-tight font-mono">{s.value}</dd>
             <dd className="mt-1 text-xs sm:text-sm text-neutral-400">{s.label}</dd>

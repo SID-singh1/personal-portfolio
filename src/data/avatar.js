@@ -2,29 +2,25 @@
  * Mascot ("little me") configuration.
  *
  * Until the PNGs exist, the mascot renders a drawn placeholder face.
- * To switch to your images:
- *   1. Put neutral.png, happy.png, sad.png, peek.png in public/avatar/
- *   2. Set useImages: true
- *   3. Tune `eyes` so the pupils sit inside the white eye shapes
- *      (x/y are % of the image's width/height, measured to each eye's centre).
+ * To switch to your images (full guide: docs/MASCOT.md):
+ *   1. Generate neutral / happy / sad with Gemini (flat green background).
+ *   2. python scripts/prepare_avatar.py <folder>  → writes public/avatar/*.png and prints eye positions
+ *   3. Paste the eye positions below and set useImages: true
  */
 export const avatar = {
   useImages: false,
   images: {
-    neutral: '/avatar/neutral.png',
-    happy: '/avatar/happy.png',
-    sad: '/avatar/sad.png',
-    peek: '/avatar/peek.png',
+    neutral: '/avatar/neutral.png', // empty white eyes; pupils are drawn by code and follow the cursor
+    happy: '/avatar/happy.png', // eyes closed, big smile (also the chat avatar)
+    sad: '/avatar/sad.png', // teary
+    // peek: '/avatar/peek.png', // optional; without it, the peek reuses neutral and just shows the top of the head
   },
-  // Pupils are drawn only on the images that have empty eyes (neutral, peek).
+  // Centre of each empty eye, in % of the image's width/height (prepare_avatar.py prints these).
+  // Remove `neutral` (or set eyes: {}) to turn off eye tracking.
   eyes: {
     neutral: [
       { x: 39, y: 44 },
       { x: 61, y: 44 },
-    ],
-    peek: [
-      { x: 39, y: 52 },
-      { x: 61, y: 52 },
     ],
   },
   pupilSize: 4.5, // % of image width

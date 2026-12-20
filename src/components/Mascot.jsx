@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { X, MessageCircle } from 'lucide-react';
 import { avatar, mascotQuestions } from '../data/avatar';
 import { person } from '../data/profile';
 import { sendTelemetry } from '../utils/telemetry';
+import { findEgg } from '../utils/eggs';
 
 /**
  * Mascot: "little me".
@@ -83,7 +84,7 @@ function pupilOffset(rect, eye, pointer) {
 }
 
 /* ── Placeholder face (used until real images are added) ─────────────── */
-function PlaceholderFace({ mood, offsets }) {
+export function PlaceholderFace({ mood, offsets }) {
   const open = mood !== 'happy';
   return (
     <svg viewBox="0 0 100 100" className="w-full h-full overflow-visible">
@@ -148,7 +149,7 @@ function PlaceholderFace({ mood, offsets }) {
 
 /* ── Image face (your PNGs) with code-drawn pupils ───────────────────── */
 function ImageFace({ variant, mood, offsets }) {
-  const key = variant === 'peek' ? 'peek' : mood;
+  const key = variant === 'peek' && avatar.images.peek ? 'peek' : mood;
   const src = avatar.images[key] || avatar.images.neutral;
   const eyes = avatar.eyes[key];
   return (
@@ -284,7 +285,11 @@ export default function Mascot({ onActiveChange }) {
 
   const answer = (a) => {
     sendTelemetry('MASCOT_ANSWER', { question: question.id, answer: a.label });
-    if (a.action === 'copyEmail') navigator.clipboard?.writeText(person.email);
+    findEgg('mascot');
+    if (a.action === 'copyEmail') {
+      navigator.clipboard?.writeText(person.email);
+      sendTelemetry('COPY_EMAIL', { from: 'mascot' });
+    }
     if (a.action === 'feedback') {
       setMood('sad');
       setReply(a.reply);
@@ -300,6 +305,14 @@ export default function Mascot({ onActiveChange }) {
     react('sad', reply);
   };
 
+  const toChat = () => {
+    sendTelemetry('MASCOT_ANSWER', { question: question.id, answer: 'open-chat' });
+    findEgg('mascot');
+    setMood('happy');
+    leave('happy');
+    window.dispatchEvent(new Event('open-chat'));
+  };
+
   const dismiss = (forever) => {
     sendTelemetry('MASCOT_DISMISS', { forever, state });
     if (forever) store.set(localStorage, 'mascot_dismissed', '1');
@@ -309,13 +322,15 @@ export default function Mascot({ onActiveChange }) {
 
   // Pupils
   const rect = faceRef.current?.getBoundingClientRect();
-  const eyeSet = avatar.useImages ? avatar.eyes[state === 'peek' ? 'peek' : 'neutral'] || [] : PLACEHOLDER_EYES;
+  const peekImage = avatar.useImages && avatar.images.peek;
+  const eyeSet = avatar.useImages ? avatar.eyes[state === 'peek' && peekImage ? 'peek' : 'neutral'] || [] : PLACEHOLDER_EYES;
   const offsets = (eyeSet.length ? eyeSet : PLACEHOLDER_EYES).map((e) => pupilOffset(rect, e, pointer));
 
   // Motion: enters/exits diagonally from the bottom-right corner.
   const OFF = { x: 90, y: SIZE + 60, rotate: 0 };
   const targets = {
-    peek: { x: 0, y: avatar.useImages ? 0 : SIZE * 0.55, rotate: -9 },
+    // Without a dedicated peek image, slide the face down so just the hair + eyes show.
+    peek: { x: 0, y: peekImage ? 0 : SIZE * (1 - ((eyeSet[0]?.y ?? PLACEHOLDER_EYES[0].y) + 8) / 100), rotate: -9 },
     ask: { x: 0, y: 0, rotate: 0 },
     feedback: { x: 0, y: 0, rotate: 0 },
     react:
@@ -388,12 +403,20 @@ export default function Mascot({ onActiveChange }) {
                         </button>
                       ))}
                     </div>
-                    <button
-                      onClick={() => dismiss(true)}
-                      className="mt-3 text-[11px] text-neutral-500 hover:text-neutral-300 underline underline-offset-2 cursor-pointer"
-                    >
-                      Don't show me again
-                    </button>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <button
+                        onClick={toChat}
+                        className="inline-flex items-center gap-1 text-[12px] text-cyan-300 hover:text-cyan-200 cursor-pointer"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" /> or ask me anything
+                      </button>
+                      <button
+                        onClick={() => dismiss(true)}
+                        className="text-[11px] text-neutral-500 hover:text-neutral-300 underline underline-offset-2 cursor-pointer"
+                      >
+                        Don't show again
+                      </button>
+                    </div>
                   </>
                 )}
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 
 /**
@@ -52,5 +52,53 @@ export function Metric({ value, label, note }) {
       <div className="text-xs text-neutral-400 mt-0.5">{label}</div>
       {note && <div className="text-[11px] text-neutral-500 mt-0.5">{note}</div>}
     </div>
+  );
+}
+
+/** Cursor-following glow for cards: spread onto the element and add className "spotlight". */
+export const spotlight = {
+  onMouseMove: (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty('--x', `${e.clientX - r.left}px`);
+    e.currentTarget.style.setProperty('--y', `${e.clientY - r.top}px`);
+  },
+};
+
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+
+/** Decodes text once on mount (left to right), like a model "resolving" the name. */
+export function ScrambleText({ text, duration = 900 }) {
+  const reduce = useReducedMotion();
+  const [out, setOut] = useState(text);
+
+  // Layout effect: the first scrambled frame replaces the name before paint (no flash).
+  // Background tabs skip the effect entirely so the name is never stuck mid-scramble.
+  useLayoutEffect(() => {
+    if (reduce || document.hidden) return setOut(text);
+    let frame;
+    let start = null;
+    const tick = (now) => {
+      if (start === null) start = now;
+      const p = Math.min(1, (now - start) / duration);
+      const revealed = Math.floor(p * text.length);
+      setOut(
+        text
+          .split('')
+          .map((ch, i) => (ch === ' ' || i < revealed ? ch : GLYPHS[(Math.random() * GLYPHS.length) | 0]))
+          .join('')
+      );
+      if (p < 1) frame = requestAnimationFrame(tick);
+    };
+    tick(performance.now());
+    return () => {
+      cancelAnimationFrame(frame);
+      setOut(text);
+    };
+  }, [text, duration, reduce]);
+
+  return (
+    <span aria-label={text}>
+      <span aria-hidden="true">{out}</span>
+    </span>
   );
 }
